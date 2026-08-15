@@ -11,7 +11,7 @@ int main(int argc, char *argv[]){
     char *pinyin = han2pin(input);
     printf("Simplified: %s\nTraditional: %s\nPinyin: %s\n", simp, trad, pinyin);
 
-    char *c = "对";
+    char *c = "福";
     printf("binary of %s is ", c);
     for (size_t i = 0; i < strlen(c); i++)
         printf("%02X", (unsigned char)c[i]);
