@@ -1,15 +1,17 @@
 #include "rubyFormat.h"
 #include "tradSimp.h"
+#include <unistd.h>
 //#include "unihex.h"
 
-int main(int argc, char *argv[]){
+// Gets the hole input stream
+char *get_inputstream(){
     // Create a buffer for the input stream
     size_t stream_buffer_size = 256; // Start with 0.25 KB
     size_t total_read = 0;
     char *stream_buffer = malloc(stream_buffer_size);
     if(!stream_buffer){
         perror("Allocation failed");
-        return 1;
+        exit(1);
     }
 
     // Read the input stream and double the buffer if necessary
@@ -21,7 +23,7 @@ int main(int argc, char *argv[]){
             if(!temp){
                 perror("Reallocation failed");
                 free(stream_buffer);
-                return 1;
+                exit(1);
             }
             stream_buffer = temp;
         }
@@ -29,17 +31,23 @@ int main(int argc, char *argv[]){
     }
     stream_buffer[total_read] = '\0';
 
-    char *simp = "";
-    char *trad = "";
-    if(total_read > 0){ // Checks if there was an input stream. If not try to get a string from argv
+    return stream_buffer;
+}
+
+int main(int argc, char *argv[]){
+    char *simp;
+    char *trad;
+    if(!isatty(STDIN_FILENO)){ // Checks if there was an input stream. If not try to get a string from argv
+        char *stream_buffer = get_inputstream();
         st_convert(stream_buffer, &simp, &trad);
+        free(stream_buffer);
     }else{
         st_convert(argc > 1 ? argv[1] : "这是测试句子", &simp, &trad);
     }
-    free(stream_buffer);
 
     char *pinyin = han2pin(simp);
     char *simpRuby = generate_ruby_string(simp, pinyin);
+
     //printf("Simplified:  %s\nTraditional: %s\nPinyin: %s\nFormatted Simplified: %s\n", simp, trad, pinyin, simpRuby);
     printf("%s\n", simpRuby);
 

@@ -21,7 +21,7 @@ DEP = $(patsubst %.c, $(DEPS_DIR)/%.d, $(SRC))
 all: $(TARGET)
 
 run: $(TARGET)
-	./$(TARGET) "这只是（一个）例句，你可以忽略其含义。仅仅是为了Test不同(的)标点符号吗？例句一【例句二】例句三test2、(test3)例句四「例句五」。"
+	./$(TARGET) "这只是（一个）例句，你可以忽略其含义。仅仅是为了Test不同(的)标点<b>符号</b>吗？例句一【例句二】例句三test2、(test3)例句四「例句五」。"
 
 frun: $(TARGET)
 	./$(TARGET) <in >out
