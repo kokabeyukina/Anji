@@ -25,29 +25,20 @@ int utf8_to_unicode(const unsigned char *c){
     return result;
 }
 
-/*int main(int argc, char *argv[]){
-    char *c = argc > 1 ? argv[1] : "这";
-    printf("binary of %s is ", c);
-    for (size_t i = 0; i < strlen(c); i++) {
-        printf("%02X", (unsigned char)c[i]);
-    }
-    printf("\nand UNICODE is %X\n", hex2uni(c));
-    return 0;
-}*/
+/*  Cheat Sheet
 
-/*
     1B
-    0XXX XXXX
+    0XXX'XXXX
 
     2B
-    110X XXXX 10XX XXXX
+    110X'XXXX 10XX'XXXX
 
     3B
-    1110 XXXX 10XX XXXX 10XX XXXX
+    1110'XXXX 10XX'XXXX 10XX'XXXX
 
     4B
-    1111 0XXX 10XX XXXX 10XX XXXX 10XX XXXX
+    1111'0XXX 10XX'XXXX 10XX'XXXX 10XX'XXXX
 
     Follow Byte
-    ... 10XX XXXX ...
+    ... 10XX'XXXX ...
 */

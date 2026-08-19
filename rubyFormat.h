@@ -1,13 +1,13 @@
 #ifndef RUBYFORMAT_H
 #define RUBYFORMAT_H
 
-#include "unihex.h"
-#include <ctype.h>
+#include <locale.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <wchar.h>
 
-int is_general_punctuation(unsigned char c);
-int is_fullwidth_punctuation(const char *s, int len);
-void clean_pinyin_token(const char *src, char *dest, size_t dest_size);
-char *create_ruby_text(const char *chinese, const char *pinyin);
+// Returns a ruby tag formatted string with tone classes. e.g.: <ruby class=tone4>例<rt>lì</rt></ruby>
+char *generate_ruby_string(const char *sentence, const char *pinyin);
 
 #endif

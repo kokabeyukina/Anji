@@ -4,18 +4,18 @@ char *han2pin(const char *input_utf8){
 	UErrorCode status = U_ZERO_ERROR;
 	const char* trans_id = "Han-Latin"; 
 	
-	// Convert the ID to ICU's internal UTF-16 format (UChar)
+	// Converts the ID to ICU's internal UTF-16 format (UChar)
 	UChar id[100];
 	u_charsToUChars(trans_id, id, strlen(trans_id) + 1);
 	
-	// Open the transliterator
+	// Opens the transliterator
 	UTransliterator* trans = utrans_openU(id, -1, UTRANS_FORWARD, NULL, -1, NULL, &status);
 	if(U_FAILURE(status)){
 		printf("Failed to open ICU transliterator: %s\n", u_errorName(status));
 		exit(1);
 	}
 
-	// 1. Convert input UTF-8 string to ICU's UChar (UTF-16)
+	// Converts input UTF-8 string to ICU's UChar (UTF-16)
 	UChar text[256];
 	int32_t text_len = 0;
 	u_strFromUTF8(text, 256, &text_len, input_utf8, -1, &status);
@@ -25,7 +25,7 @@ char *han2pin(const char *input_utf8){
 		exit(1);
 	}
 
-	// 2. Perform the transliteration in-place
+	// Performs the transliteration in-place
 	int32_t limit = text_len;
 	utrans_transUChars(trans, text, NULL, 256, 0, &limit, &status);
 	if(U_FAILURE(status)){
@@ -34,7 +34,7 @@ char *han2pin(const char *input_utf8){
 		exit(1);
 	}
 
-	// 3. Convert the result back to standard UTF-8 for printing
+	// Converts the result back to standard UTF-8 for printing
 	static char output_utf8[1024];
 	u_strToUTF8(output_utf8, 1024, NULL, text, limit, &status);
 	if(U_FAILURE(status)){
