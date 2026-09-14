@@ -1,5 +1,6 @@
 #include "rubyFormat.h"
 #include "tradSimp.h"
+#include "entrans.h"
 #include <unistd.h>
 //#include "unihex.h"
 
@@ -47,16 +48,14 @@ int main(int argc, char *argv[]){
 
     char *pinyin = han2pin(simp);
     char *simpRuby = generate_ruby_string(simp, pinyin);
+    free(pinyin);
+    char *entrans = zh2enshtrans(simp);
 
     //printf("Simplified:  %s\nTraditional: %s\nPinyin: %s\nFormatted Simplified: %s\n", simp, trad, pinyin, simpRuby);
     printf("%s\n", simpRuby);
+    printf("%s\n", entrans);
 
-    /*
-    char *c = "福";
-    printf("binary of %s is ", c);
-    for (size_t i = 0; i < strlen(c); i++)
-        printf("%02X", (unsigned char)c[i]);
-    printf("and UNICODE is %X\n", utf8_to_unicode((unsigned char *)c));
-    */
+    free(entrans);
     return 0;
 }
+// Fix the one-sentence bug

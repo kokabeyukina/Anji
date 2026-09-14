@@ -5,7 +5,7 @@
 CC = gcc
 CFLAGS = -Wall -Wextra
 IPATH = -I/usr/include/opencc -I/usr/include/glib-2.0 -I/usr/lib/x86_64-linux-gnu/glib-2.0/include
-LDLIBS = -lopencc -lglib-2.0 -licui18n -licuuc -licudata
+LDLIBS = -lopencc -lglib-2.0 -licui18n -licuuc -licudata -lcurl
 DFLAGS = -MMD -MP
 
 TARGET = anji
@@ -20,10 +20,13 @@ DEP = $(patsubst %.c, $(DEPS_DIR)/%.d, $(SRC))
 # Default target
 all: $(TARGET)
 
-run: $(TARGET)
+test: $(TARGET)
 	./$(TARGET) "这只是（一个）例句，你可以忽略其含义。仅仅是为了Test不同(的)标点<b>符号</b>吗？例句一【例句二】例句三test2、(test3)例句四「例句五」。"
 
-frun: $(TARGET)
+mao: $(TARGET)
+	./$(TARGET) "毛泽东（1893年12月26日—1976年9月9日），字润之（原作咏芝，后改润芝），笔名子任，湖南湘潭人，伟大的马克思主义者，伟大的无产阶级革命家、战略家、理论家，中国共产党、中国人民解放军和中华人民共和国的主要缔造者和领导人。"
+
+file: $(TARGET)
 	./$(TARGET) <in >out
 
 # Link the final target from all object files

@@ -1,5 +1,6 @@
 #include "rubyFormat.h"
 #include <wchar.h>
+#include <wctype.h>
 
 // Checks if the characters is in the CJK range.
 int is_hanzi(wchar_t c){
@@ -14,8 +15,11 @@ int is_punctuation(wchar_t c){
 		   c == L'，' || c == L','  || c == L'.'  || c == L'。' || 
 		   c == L'？' || c == L'!'  || c == L'（' || c == L'）' || 
 		   c == L'('  || c == L')'  || c == L'【' || c == L'】' || 
+		   c == L'<'  || c == L'>'  || c == L'{'  || c == L'}'  || 
+		   c == L'['  || c == L']'  || c == L'"'  || c == L'\'' || 
 		   c == L'‘'  || c == L'’'  || c == L'“'  || c == L'”'  || 
-		   c == L'《' || c == L'》' || c == L'「' || c == L'」';
+		   c == L'《' || c == L'》' || c == L'「' || c == L'」' || 
+           c == L'—'  || c == L'-';
 }
 
 // Returns the tone of the character.
@@ -79,13 +83,13 @@ char *generate_ruby_string(const char *sentence, const char *pinyin){
 	size_t i = 0;
 	while(w_py[i] != L'\0'){
 		// Skip separators/punctuation
-		while(w_py[i] != L'\0' && is_punctuation(w_py[i])) i++;
+		while(w_py[i] != L'\0' && (is_punctuation(w_py[i]) || iswdigit(w_py[i]))) i++;
 
 		if(w_py[i] == L'\0') break;
 
 		// Collect continuous characters as a token (pinyin syllables or words)
 		size_t start = i;
-		while(w_py[i] != L'\0' && !is_punctuation(w_py[i])) i++;
+		while(w_py[i] != L'\0' && !is_punctuation(w_py[i]) && !iswdigit(w_py[i])) i++;
 
 		size_t len = i - start;
 		wchar_t *token = malloc((len + 1) * sizeof(wchar_t));
