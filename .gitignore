@@ -1,5 +1,4 @@
 anji
 objs/
 deps/
-in
-out
+*.txt
