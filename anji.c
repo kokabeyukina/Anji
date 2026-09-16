@@ -35,27 +35,46 @@ char *get_inputstream(){
     return stream_buffer;
 }
 
-int main(int argc, char *argv[]){
+// Prints the sentence in an anki importing format 
+void printankif(char *sentence){
     char *simp;
     char *trad;
-    if(!isatty(STDIN_FILENO)){ // Checks if there was an input stream. If not try to get a string from argv
-        char *stream_buffer = get_inputstream();
-        st_convert(stream_buffer, &simp, &trad);
-        free(stream_buffer);
-    }else{
-        st_convert(argc > 1 ? argv[1] : "这是测试句子", &simp, &trad);
-    }
+
+    st_convert(sentence, &simp, &trad);
 
     char *pinyin = han2pin(simp);
-    char *simpRuby = generate_ruby_string(simp, pinyin);
+    char *simpRuby = srubyf(simp, pinyin);
+    char *tradRuby = srubyf(trad, pinyin);
     free(pinyin);
+
     char *entrans = zh2enshtrans(simp);
 
-    //printf("Simplified:  %s\nTraditional: %s\nPinyin: %s\nFormatted Simplified: %s\n", simp, trad, pinyin, simpRuby);
-    printf("%s\n", simpRuby);
-    printf("%s\n", entrans);
+    printf("%s|%s|%s\n", simpRuby, tradRuby ? tradRuby : "", entrans);
 
     free(entrans);
+}
+
+int main(int argc, char *argv[]){
+    if(!isatty(STDIN_FILENO)){ // Checks if there was an input stream. If not, try to get a string from argv
+        char *stream_buffer = get_inputstream();
+
+        char *line = stream_buffer;
+        for(char *cptr = stream_buffer; *cptr != '\0'; cptr++){
+            if(*cptr == '\n'){
+                *cptr = '\0'; // Temporarily terminate the current line
+                printankif(line);
+                line = cptr + 1; // Advance to the next line start
+            }
+        }
+        
+        // Handle the last line if the file doesn't end with a newline
+        if(*line != '\0'){
+            printankif(line);
+        }
+
+        free(stream_buffer);
+    }else{
+        printankif(argc > 1 ? argv[1] : "这是测试句子");
+    }
     return 0;
 }
-// Fix the one-sentence bug

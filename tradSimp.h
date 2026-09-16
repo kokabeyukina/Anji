@@ -17,6 +17,7 @@ char *han2pin(const char *input_utf8);
 bool is_traditional(const char *str);
 
 // Converts a sentence to its opposite type (simplified or traditional) and writes each into its designated pointer.
+// !! Sets traditional to NULL if simplified and traditional are the same !!
 void st_convert(const char *original, char **simplified, char **traditional);
 
 #endif

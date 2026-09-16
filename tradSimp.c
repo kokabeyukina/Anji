@@ -111,7 +111,7 @@ void st_convert(const char *original, char **simplified, char **traditional){
 				}
 			}else{
 				free(*traditional);
-				*traditional = strdup("");
+				*traditional = NULL;
 			}
 			opencc_convert_utf8_free(converted);
 		}

@@ -2,15 +2,13 @@
 #include <wchar.h>
 #include <wctype.h>
 
-// Checks if the characters is in the CJK range.
-int is_hanzi(wchar_t c){
+int ishanzi(wchar_t c){
 	return (c >= 0x3400 && c <= 0x4DBF) ||
 		   (c >= 0x4E00 && c <= 0x9FFF) || 
 		   (c >= 0x20000 && c <= 0x2A6DF);
 }
 
-// Checks if the character is a latin/chinese punctuation.
-int is_punctuation(wchar_t c){
+int ispunctuation(wchar_t c){
 	return c == L' '  || c == L'\t' || c == L'\n' || c == L'、' || 
 		   c == L'，' || c == L','  || c == L'.'  || c == L'。' || 
 		   c == L'？' || c == L'!'  || c == L'（' || c == L'）' || 
@@ -22,7 +20,6 @@ int is_punctuation(wchar_t c){
            c == L'—'  || c == L'-';
 }
 
-// Returns the tone of the character.
 int wcpytone(wchar_t c){
 	switch(c){
 		// 1st Tone
@@ -48,7 +45,6 @@ int wcpytone(wchar_t c){
 	return 0;
 }
 
-// Returns the tone of a pinyin dyllable.
 int get_pywstr_tone(const wchar_t *syllable){
 	int i = 0; 
 	while(syllable[i] != L'\0'){
@@ -58,7 +54,8 @@ int get_pywstr_tone(const wchar_t *syllable){
 	return 0; // Fall back to neutral tone
 }
 
-char *generate_ruby_string(const char *sentence, const char *pinyin){
+char *srubyf(const char *sentence, const char *pinyin){
+    if(!sentence) return NULL;
 	setlocale(LC_ALL, "");
 
 	// Convert UTF-8 sentence to wide characters
@@ -83,13 +80,13 @@ char *generate_ruby_string(const char *sentence, const char *pinyin){
 	size_t i = 0;
 	while(w_py[i] != L'\0'){
 		// Skip separators/punctuation
-		while(w_py[i] != L'\0' && (is_punctuation(w_py[i]) || iswdigit(w_py[i]))) i++;
+		while(w_py[i] != L'\0' && (ispunctuation(w_py[i]) || iswdigit(w_py[i]))) i++;
 
 		if(w_py[i] == L'\0') break;
 
 		// Collect continuous characters as a token (pinyin syllables or words)
 		size_t start = i;
-		while(w_py[i] != L'\0' && !is_punctuation(w_py[i]) && !iswdigit(w_py[i])) i++;
+		while(w_py[i] != L'\0' && !ispunctuation(w_py[i]) && !iswdigit(w_py[i])) i++;
 
 		size_t len = i - start;
 		wchar_t *token = malloc((len + 1) * sizeof(wchar_t));
@@ -110,7 +107,7 @@ char *generate_ruby_string(const char *sentence, const char *pinyin){
 	while(s_idx < sent_len){
 		wchar_t c = w_sent[s_idx];
 
-		if(is_hanzi(c)){
+		if(ishanzi(c)){
 			if(py_idx < py_count){
 				wchar_t temp[128];
 				swprintf(temp, 128, L"<ruby class=tone%d>%lc<rt>%ls</rt></ruby>", get_pywstr_tone(py_tokens[py_idx]), c, py_tokens[py_idx]);
@@ -122,14 +119,14 @@ char *generate_ruby_string(const char *sentence, const char *pinyin){
 				wcscat(w_out, temp);
 			}
 			s_idx++;
-		}else if(is_punctuation(c)){
+		}else if(ispunctuation(c)){
 			wchar_t temp[2] = {c};
 			wcscat(w_out, temp);
 			s_idx++;
 		}else{
 			// Check if this non-hanzi stretch forms a non-hanzi word present in pinyin tokens
 			size_t non_hanzi_start = s_idx;
-			while(s_idx < sent_len && !is_hanzi(w_sent[s_idx]) && !is_punctuation(w_sent[s_idx])){
+			while(s_idx < sent_len && !ishanzi(w_sent[s_idx]) && !ispunctuation(w_sent[s_idx])){
 				s_idx++;
 			}
 			size_t nh_len = s_idx - non_hanzi_start;
