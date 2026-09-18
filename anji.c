@@ -2,7 +2,6 @@
 #include "tradSimp.h"
 #include "entrans.h"
 #include <unistd.h>
-//#include "unihex.h"
 
 // Gets the hole input stream
 char *get_inputstream(){
@@ -49,7 +48,7 @@ void printankif(char *sentence){
 
     char *entrans = zh2enshtrans(simp);
 
-    printf("%s|%s|%s\n", simpRuby, tradRuby ? tradRuby : "", entrans);
+    printf("%s|%s|%s\n", simpRuby, tradRuby ? tradRuby : "", entrans ? entrans : "Error: Translation failed");
 
     free(entrans);
 }
@@ -74,7 +73,15 @@ int main(int argc, char *argv[]){
 
         free(stream_buffer);
     }else{
-        printankif(argc > 1 ? argv[1] : "这是测试句子");
+        if(argc > 1){
+            for(int i = 1; i < argc; i++){
+                printankif(argv[i]);
+            }
+        }else{
+            printf("Usage: %s [Sentence in Chinese 1] [Sentence in Chinese 2] ...\n", argv[0]);
+            puts("You can also use files as input stream using < [file] and pipe the result to another file using > [file out].");
+            puts("The sentences in the input file must be divided by a new line character '\\n'.");
+        }
     }
     return 0;
 }
