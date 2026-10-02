@@ -2,6 +2,20 @@
 #include <wchar.h>
 #include <wctype.h>
 
+// This functions is automatically called before main() to set up the locale.
+// Warning: GCC/Clang exclusive!
+__attribute__((constructor)) static void init_sruby_locale(void){
+#ifdef _WIN32
+    if(!setlocale(LC_ALL, ".UTF8") && !setlocale(LC_ALL, ".65001")){
+        setlocale(LC_ALL, "");
+    }
+#else
+    if(!setlocale(LC_ALL, "")){
+        setlocale(LC_ALL, "C.UTF-8");
+    }
+#endif
+}
+
 int ishanzi(wchar_t c){
 	return (c >= 0x3400 && c <= 0x4DBF) ||
 		   (c >= 0x4E00 && c <= 0x9FFF) || 
@@ -55,8 +69,7 @@ int get_pywstr_tone(const wchar_t *syllable){
 }
 
 char *srubyf(const char *sentence, const char *pinyin){
-    if(!sentence) return NULL;
-	setlocale(LC_ALL, "");
+    if(!sentence || !pinyin) return NULL;
 
 	// Convert UTF-8 sentence to wide characters
 	size_t sent_len = mbstowcs(NULL, sentence, 0); // Gets the number of wchars that will be written
