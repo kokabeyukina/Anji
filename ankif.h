@@ -1,11 +1,11 @@
-#ifndef RUBYFORMAT_H
-#define RUBYFORMAT_H
+#ifndef ANKIF_H
+#define ANKIF_H
 
+#include "sthanzi.h"
+#include "entrans.h"
 #include <locale.h>
 #include <wchar.h>
 #include <wctype.h>
-#include "tradSimp.h"
-#include "entrans.h"
 
 // Checks if the characters is in the CJK range.
 int is_hanzi(wchar_t c);

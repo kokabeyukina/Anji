@@ -1,4 +1,4 @@
-#include "tradSimp.h"
+#include "sthanzi.h"
 
 char *han2pin(const char *input_utf8){
     UErrorCode status = U_ZERO_ERROR;

@@ -1,5 +1,5 @@
-#ifndef TRADSIMP_H
-#define TRADSIMP_H
+#ifndef STHANZI_H
+#define STHANZI_H
 
 #include <opencc/opencc.h>
 #include <stdbool.h>

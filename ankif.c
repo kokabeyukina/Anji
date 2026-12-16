@@ -1,6 +1,4 @@
-#include "rubyFormat.h"
-#include <wchar.h>
-#include <wctype.h>
+#include "ankif.h"
 
 // This functions is automatically called before main() to set up the locale.
 // Warning: GCC/Clang exclusive!
