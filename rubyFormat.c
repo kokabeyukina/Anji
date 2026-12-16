@@ -16,13 +16,13 @@ __attribute__((constructor)) static void init_sruby_locale(void){
 #endif
 }
 
-int ishanzi(wchar_t c){
+int is_hanzi(wchar_t c){
 	return (c >= 0x3400 && c <= 0x4DBF) ||
 		   (c >= 0x4E00 && c <= 0x9FFF) || 
 		   (c >= 0x20000 && c <= 0x2A6DF);
 }
 
-int ispunctuation(wchar_t c){
+int is_punctuation(wchar_t c){
 	return c == L' '  || c == L'\t' || c == L'\n' || c == L'、' || 
 		   c == L'，' || c == L','  || c == L'.'  || c == L'。' || 
 		   c == L'？' || c == L'!'  || c == L'（' || c == L'）' || 
@@ -68,7 +68,7 @@ int get_pywstr_tone(const wchar_t *syllable){
 	return 0; // Fall back to neutral tone
 }
 
-char *srubyf(const char *sentence, const char *pinyin){
+char *sprint_rubyf(const char *sentence, const char *pinyin){
     if(!sentence || !pinyin) return NULL;
 
 	// Convert UTF-8 sentence to wide characters
@@ -93,13 +93,13 @@ char *srubyf(const char *sentence, const char *pinyin){
 	size_t i = 0;
 	while(w_py[i] != L'\0'){
 		// Skip separators/punctuation
-		while(w_py[i] != L'\0' && (ispunctuation(w_py[i]) || iswdigit(w_py[i]))) i++;
+		while(w_py[i] != L'\0' && (is_punctuation(w_py[i]) || iswdigit(w_py[i]))) i++;
 
 		if(w_py[i] == L'\0') break;
 
 		// Collect continuous characters as a token (pinyin syllables or words)
 		size_t start = i;
-		while(w_py[i] != L'\0' && !ispunctuation(w_py[i]) && !iswdigit(w_py[i])) i++;
+		while(w_py[i] != L'\0' && !is_punctuation(w_py[i]) && !iswdigit(w_py[i])) i++;
 
 		size_t len = i - start;
 		wchar_t *token = malloc((len + 1) * sizeof(wchar_t));
@@ -120,7 +120,7 @@ char *srubyf(const char *sentence, const char *pinyin){
 	while(s_idx < sent_len){
 		wchar_t c = w_sent[s_idx];
 
-		if(ishanzi(c)){
+		if(is_hanzi(c)){
 			if(py_idx < py_count){
 				wchar_t temp[128];
 				swprintf(temp, 128, L"<ruby class=tone%d>%lc<rt>%ls</rt></ruby>", get_pywstr_tone(py_tokens[py_idx]), c, py_tokens[py_idx]);
@@ -132,14 +132,14 @@ char *srubyf(const char *sentence, const char *pinyin){
 				wcscat(w_out, temp);
 			}
 			s_idx++;
-		}else if(ispunctuation(c)){
+		}else if(is_punctuation(c)){
 			wchar_t temp[2] = {c};
 			wcscat(w_out, temp);
 			s_idx++;
 		}else{
 			// Check if this non-hanzi stretch forms a non-hanzi word present in pinyin tokens
 			size_t non_hanzi_start = s_idx;
-			while(s_idx < sent_len && !ishanzi(w_sent[s_idx]) && !ispunctuation(w_sent[s_idx])){
+			while(s_idx < sent_len && !is_hanzi(w_sent[s_idx]) && !is_punctuation(w_sent[s_idx])){
 				s_idx++;
 			}
 			size_t nh_len = s_idx - non_hanzi_start;
@@ -181,4 +181,38 @@ char *srubyf(const char *sentence, const char *pinyin){
 	free(w_out);
 
 	return result;
+}
+
+char *sprint_ankif(char *sentence){
+    // For test purposes
+    // char *result2 = malloc(strlen(sentence) + 4);
+    // sprintf(result2, "%s\n", sentence);
+    // return result2;
+
+    char *simp;
+    char *trad;
+
+    st_convert(sentence, &simp, &trad);
+
+    char *pinyin = han2pin(simp);
+    char *simpRuby = sprint_rubyf(simp, pinyin);
+    char *tradRuby_buf = sprint_rubyf(trad, pinyin);
+    char *tradRuby = trad ? tradRuby_buf : "";
+    free(pinyin);
+
+    char *entrans_buf = zh2enshtrans(simp);
+    char *entrans = entrans_buf ? entrans_buf : "Error: Translation failed";
+    if(entrans[strlen(entrans) - 1] == '\n') 
+        entrans[strlen(entrans) - 1] = '\0'; // Avoid extra breaklines.
+
+    char *result = malloc(strlen(simpRuby) + strlen(tradRuby) + strlen(entrans) + 4);
+    sprintf(result, "%s|%s|%s\n", simpRuby, tradRuby, entrans);
+
+    free(entrans_buf);
+    free(tradRuby_buf);
+    free(simpRuby);
+    free(trad);
+    free(simp);
+
+    return result; // Caller must free
 }
