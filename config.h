@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <unistd.h>
+#include <errno.h>
 
 #define DEFAULT_INFILE "in.txt"
 #define DEFAULT_OUTFILE "out.txt"

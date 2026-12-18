@@ -1,24 +1,49 @@
 #include "config.h"
+#include <asm-generic/errno-base.h>
+#include <asm-generic/errno.h>
+#include <errno.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
 
 size_t count_lines(const char *text){
-    if(!text || strlen(text) == 0) return 0;
+    if(!text || text[0] != '\0') 
+        return 0;
 
     size_t count = 1;
     for(const unsigned char *cp = (const unsigned char *)text; *cp != '\0'; cp++){
-        if(*cp == '\n') ++count;
+        if(*cp == '\n') count++;
     }
     return count;
 }
 
 char **split_lines(char *buffer, char **lnptrs, size_t *lnc){
-    if(!buffer || *buffer == '\0') return NULL;
+    if(!lnc){
+        errno = EINVAL;
+        return NULL;
+    }
 
-    size_t initlnc = *lnc;
+    if(!buffer || *buffer == '\0') return lnptrs;
+
     size_t buf_lnc = count_lines(buffer);
+    size_t max_entries = *lnc + buf_lnc + 1;
 
-    lnptrs = realloc(lnptrs, (initlnc + buf_lnc + 1) * sizeof(char*));
-    if(!lnptrs) return NULL;
+    if(max_entries > SIZE_MAX / sizeof(char*)){
+        errno = EOVERFLOW;
+        return NULL;
+    }
 
+    char **resized = realloc(lnptrs, max_entries * sizeof(char*));
+    if(!resized){
+        if(!errno) errno = ENOMEM;
+        return NULL;
+    }
+    lnptrs = resized;
+
+    size_t count = *lnc;
     char *line = buffer;
     for(char *cptr = buffer; *cptr != '\0'; cptr++){
         if(*cptr == '\n'){
@@ -28,15 +53,16 @@ char **split_lines(char *buffer, char **lnptrs, size_t *lnc){
                 line = cptr + 1;
         }else{
             if(*(cptr+1) == '\n' || *(cptr+1) == '\0')
-                lnptrs[(*lnc)++] = line;
+                lnptrs[count++] = line;
         }
     }
 
-    if(*lnc > 0 && buf_lnc + initlnc > *lnc + 1){
-        char **shrunk = realloc(lnptrs, (*lnc + 1) * sizeof(char*));
+    if(count > 0 && max_entries > count + 1){
+        char **shrunk = realloc(lnptrs, (count + 1) * sizeof(char*));
         if(shrunk) lnptrs = shrunk;
     }
 
+    *lnc = count;
     return lnptrs;
 }
 
@@ -58,36 +84,49 @@ FILE *fopen_home(const char *path, const char *mode){
 }
 
 char *get_filestream(FILE *file){
-    if(!file) return NULL;
+    if(!file){
+        errno = EINVAL;
+        return NULL;
+    }
 
     // Create a buffer for the file stream
     size_t capacity = 256; // Start with 0.25 KB
     size_t len = 0;
     char *buf = malloc(capacity);
     if(!buf){
-        perror("Allocation failed");
+        if(!errno) errno = ENOMEM;
+        fprintf(stderr, "File stream allocation failed: %s\n", strerror(errno));
         exit(1);
     }
 
     // Read the input stream and double the buffer if necessary
+    errno = 0;
     int c;
     while((c = fgetc(file)) != EOF){
         if(len >= capacity - 1){
             if(capacity > SIZE_MAX / 2){
-                perror("File is too big.");
+                errno = EOVERFLOW;
+                fprintf(stderr, "File is too big: %s\n", strerror(errno));
                 free(buf);
                 exit(1);
             }
             capacity *= 2; // Double the stream_buffer size
             char *temp = realloc(buf, capacity);
             if(!temp){
-                perror("Reallocation failed");
+                if(!errno) errno = ENOMEM;
+                fprintf(stderr, "File stream reallocation failed: %s\n", strerror(errno));
                 free(buf);
                 exit(1);
             }
             buf = temp;
         }
         buf[len++] = (char)c;
+    }
+
+    if(!file){
+        fprintf(stderr, "Failed while reading file stream: %s\n", strerror(errno ? errno : EIO));
+        free(buf);
+        exit(1);
     }
 
     buf[len] = '\0';
@@ -99,28 +138,68 @@ char *get_filestream(FILE *file){
 static char *dup_str(const char *src){
     size_t len = strlen(src) + 1;
     char *copy = malloc(len);
-    if(copy) memcpy(copy, src, len);
+    if(!copy){
+        if(!errno) errno = ENOMEM;
+        return NULL;
+    } 
+    memcpy(copy, src, len);
     return copy;
 }
 
 Config make_config(int argc, char **argv){
+    if(argc < 0){
+        fprintf(stderr, "Negative value passed to `argc`: %s\n", EINVAL);
+        exit(1);
+    }
     Config cfg = { 0 };
 
-    cfg.was_streamed = !isatty(STDIN_FILENO); // Checks if there was an input stream. If not, try to get a string from argv
+    cfg.was_streamed = !isatty(STDIN_FILENO); // Checks if there was an input stream.
     if(cfg.was_streamed){
         cfg.stream_buffer = get_filestream(stdin);
-        cfg.sentences = split_lines(cfg.stream_buffer, NULL, &cfg.sentc);
 
-        size_t capacity = (size_t)(argc - 1) + cfg.sentc;
-        char **resized = realloc(cfg.sentences, capacity * sizeof(char *));
-        if(!resized){
-            free(resized);
-            return cfg;
+        if(cfg.stream_buffer && cfg.stream_buffer[0] != '\0'){
+            errno = 0;
+            cfg.sentences = split_lines(cfg.stream_buffer, NULL, &cfg.sentc);
+            if(!cfg.sentences){
+                fprintf(stderr, "Failed to split buffer lines: %s\n", strerror(errno ? errno : ENOMEM));
+                exit(1);
+            }
         }
-        cfg.sentences = resized;
+
+        if(argc + cfg.sentc > SIZE_MAX){
+            fprintf(stderr, "Argument count overflow: %s\n", strerror(EOVERFLOW));
+            exit(1);
+        } 
+
+        size_t capacity = argc + cfg.sentc;
+        if(capacity > 0){
+            if(capacity > SIZE_MAX / sizeof(char*)){
+                fprintf(stderr, "Sentence array size overflow: %s\n", strerror(EOVERFLOW));
+                exit(1);
+            }
+            errno = 0;
+            char **resized = realloc(cfg.sentences, capacity * sizeof(char *));
+            if(!resized){
+                if(!errno) errno = ENOMEM;
+                fprintf(stderr, "Reallocation for sentence ptrs failed: %s\n", strerror(errno));
+                free(resized);
+                exit(1);
+            }
+            cfg.sentences = resized;
+        }
     }else{
-        size_t capacity = (size_t)(argc - 1);
-        cfg.sentences = malloc(capacity * sizeof(char *));
+        if(argc > SIZE_MAX / sizeof(char*)){
+            fprintf(stderr, "Sentence array size overflow: %s\n", strerror(EOVERFLOW));
+            exit(1);
+        }
+        errno = 0;
+        cfg.sentences = malloc(argc * sizeof(char *));
+        if(!cfg.sentences){
+            if(!errno) errno = ENOMEM;
+            fprintf(stderr, "Allocation for sentence ptrs failed: %s\n", strerror(errno));
+            free(cfg.sentences);
+            exit(1);
+        }
     }
 
     if(argc > 1 && argv)
@@ -137,10 +216,7 @@ Config make_config(int argc, char **argv){
                 cfg.use_infile = true;
                 free(cfg.infile_path);
                 const char *filepath = arg+5;
-                if(*filepath != '\0')
-                    cfg.infile_path = dup_str(filepath);
-                else
-                    cfg.infile_path = dup_str(DEFAULT_INFILE);
+                cfg.infile_path = dup_str(filepath[0] != '\0' ? filepath : DEFAULT_INFILE);
 
             }else if(strcmp(arg, "--out") == 0){
                 cfg.use_outfile = true;
@@ -151,10 +227,7 @@ Config make_config(int argc, char **argv){
                 cfg.use_outfile = true;
                 free(cfg.outfile_path);
                 const char *filepath = arg+6;
-                if(*filepath != '\0')
-                    cfg.outfile_path = dup_str(filepath);
-                else
-                    cfg.outfile_path = dup_str(DEFAULT_OUTFILE);
+                cfg.outfile_path = dup_str(filepath[0] != '\0' ? filepath : DEFAULT_OUTFILE);
 
             }else if(strcmp(arg, "-p") == 0){
                 cfg.force_print = true;
@@ -165,11 +238,30 @@ Config make_config(int argc, char **argv){
         }
 
     if(cfg.use_infile){
-        FILE *infile = fopen_home(cfg.infile_path, "r");
-        cfg.infile_buffer = get_filestream(infile);
-        fclose(infile);
+        errno = 0;
+        FILE *file = fopen_home(cfg.infile_path, "r");
+        if(!file){
+            fprintf(stderr, "Failed to open %s: %s\n", cfg.infile_path, strerror(errno ? errno : EIO));
+            exit(1);
+        }
 
-        cfg.sentences = split_lines(cfg.infile_buffer, cfg.sentences, &cfg.sentc);
+        cfg.infile_buffer = get_filestream(file);
+
+        errno = 0;
+        if(fclose(file) != 0){
+            fprintf(stderr, "Failed to close %s: %s\n", cfg.infile_path, strerror(errno ? errno : EIO));
+            exit(1);
+        }
+        file = NULL;
+
+        if(cfg.infile_buffer && cfg.infile_buffer[0] != '\0'){
+            errno = 0;
+            cfg.sentences = split_lines(cfg.infile_buffer, cfg.sentences, &cfg.sentc);
+            if(!cfg.sentences){
+                fprintf(stderr, "Failed to split buffer lines: %s\n", strerror(errno ? errno : ENOMEM));
+                exit(1);
+            }
+        }
     }
 
     if(cfg.sentc == 0){
@@ -197,31 +289,39 @@ void free_config(Config *cfg){
 void output_ankif(const Config *cfg){
     FILE *file = NULL;
     if(cfg->use_outfile){
-        if(!(file = fopen_home(cfg->outfile_path, "w"))){
-            fprintf(stderr, "Failed to open %s\n", cfg->outfile_path);
-            return;
+        errno = 0;
+        file = fopen_home(cfg->outfile_path, "w");
+        if(!file){
+            fprintf(stderr, "Failed to open %s: %s\n", cfg->outfile_path, strerror(errno ? errno : EIO));
+            exit(1);
         }
     }
 
     for(size_t i = 0; i < cfg->sentc; i++){
         char *fsentence = sprint_ankif(cfg->sentences[i]);
+        const char *line = fsentence ? fsentence : "";
 
         if(cfg->use_outfile && file)
-            if(fprintf(file, "%s", fsentence ? fsentence : "") < 0){
-                fprintf(stderr, "Failed to write line %d to %s", (int)i+1, cfg->outfile_path);
+            errno = 0;
+            if(fprintf(file, "%s", line) < 0){
+                fprintf(stderr, "Failed to write line %d to %s: %s\n", (int)i+1, cfg->outfile_path, strerror(errno ? errno : EIO));
+                free(fsentence);
                 fclose(file);
-                return;
+                exit(1);
             }
 
         if(cfg->force_print || !cfg->use_outfile)
-            printf("%s", fsentence);
+            printf("%s", line);
 
         free(fsentence);
     }
 
     if(file){
-        if(fclose(file) != 0)
-            fprintf(stderr, "Failed to close %s\n", cfg->outfile_path);
+        errno = 0;
+        if(fclose(file) != 0){
+            fprintf(stderr, "Failed to close %s: %s\n", cfg->outfile_path, strerror(errno ? errno : EIO));
+            exit(1);
+        }
         file = NULL;
     }
 }

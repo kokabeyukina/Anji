@@ -2,7 +2,7 @@
 
 // This functions is automatically called before main() to set up the locale.
 // Warning: GCC/Clang exclusive!
-__attribute__((constructor)) static void init_sruby_locale(void){
+__attribute__((constructor)) static void init_ankif_locale(void){
 #ifdef _WIN32
     if(!setlocale(LC_ALL, ".UTF8") && !setlocale(LC_ALL, ".65001")){
         setlocale(LC_ALL, "");
