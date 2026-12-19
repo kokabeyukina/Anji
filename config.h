@@ -6,11 +6,18 @@
 #include <stdint.h>
 #include <unistd.h>
 #include <errno.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <stdbool.h>
+#include <string.h>
 
 #define DEFAULT_INFILE "in.txt"
 #define DEFAULT_OUTFILE "out.txt"
 
-// Count number of lines. Returns number of '\\n' + 1 or 0 if empty.
+// Prints the default help message to the desired file stream.
+void fprint_helpmsg(FILE *fs);
+
+// Counts the number of lines. Returns the number of '\\n' + 1 or 0 if empty.
 size_t count_lines(const char *text);
 
 // Replaces '\\n' by '\\0' in the input buffer and returns an array of pointers to each string.

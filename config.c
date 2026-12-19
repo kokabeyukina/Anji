@@ -1,13 +1,19 @@
 #include "config.h"
-#include <asm-generic/errno-base.h>
-#include <asm-generic/errno.h>
-#include <errno.h>
-#include <stddef.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
+
+void fprint_helpmsg(FILE *fs){
+        fputs(
+            "Usage: $anji [Sentence in Chinese 1] [Sentence in Chinese 2] ...\n"
+            "Flags:\n"
+            "  --in=[filepath]        Gets sentences from the specified file. Defaults to `in.txt`.\n"
+            "  --out=[filepath]       Dumps output into the specified file. Defaults to `out.txt`.\n"
+            "  -p                     Forces output to be printed if using `--out` flag.\n"
+            "\n"
+            "You can also use files as input stream using `< [input file]` or `cat [input file] |`, and also pipe the result to another file using `> [output file].`\n"
+            "The sentences in input files must be divided by a new line character '\\n'.", 
+            fs
+        );
+}
 
 size_t count_lines(const char *text){
     if(!text || text[0] != '\0') 
@@ -148,7 +154,7 @@ static char *dup_str(const char *src){
 
 Config make_config(int argc, char **argv){
     if(argc < 0){
-        fprintf(stderr, "Negative value passed to `argc`: %s\n", EINVAL);
+        fprintf(stderr, "Negative value passed to `argc`: %s\n", strerror(EINVAL));
         exit(1);
     }
     Config cfg = { 0 };
@@ -188,7 +194,7 @@ Config make_config(int argc, char **argv){
             cfg.sentences = resized;
         }
     }else{
-        if(argc > SIZE_MAX / sizeof(char*)){
+        if((long unsigned)argc > SIZE_MAX / sizeof(char*)){
             fprintf(stderr, "Sentence array size overflow: %s\n", strerror(EOVERFLOW));
             exit(1);
         }
@@ -232,6 +238,11 @@ Config make_config(int argc, char **argv){
             }else if(strcmp(arg, "-p") == 0){
                 cfg.force_print = true;
 
+            }else if(strcmp(arg, "-h") == 0){
+                fprint_helpmsg(stdout);
+                free_config(&cfg);
+                exit(0);
+
             }else{
                 cfg.sentences[cfg.sentc++] = (char *)arg;
             }
@@ -274,15 +285,18 @@ Config make_config(int argc, char **argv){
 
 void free_config(Config *cfg){
     if(!cfg) return;
+
     free(cfg->infile_path);
     free(cfg->outfile_path);
     free(cfg->sentences);
     free(cfg->stream_buffer);
     free(cfg->infile_buffer);
+
     cfg->infile_path = NULL;
     cfg->outfile_path = NULL;
     cfg->sentences = NULL;
     cfg->stream_buffer = NULL;
+    cfg->infile_buffer = NULL;
     cfg->sentc = 0;
 }
 
@@ -301,7 +315,7 @@ void output_ankif(const Config *cfg){
         char *fsentence = sprint_ankif(cfg->sentences[i]);
         const char *line = fsentence ? fsentence : "";
 
-        if(cfg->use_outfile && file)
+        if(cfg->use_outfile && file){
             errno = 0;
             if(fprintf(file, "%s", line) < 0){
                 fprintf(stderr, "Failed to write line %d to %s: %s\n", (int)i+1, cfg->outfile_path, strerror(errno ? errno : EIO));
@@ -309,6 +323,7 @@ void output_ankif(const Config *cfg){
                 fclose(file);
                 exit(1);
             }
+        }
 
         if(cfg->force_print || !cfg->use_outfile)
             printf("%s", line);

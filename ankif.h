@@ -3,21 +3,25 @@
 
 #include "sthanzi.h"
 #include "entrans.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdbool.h>
 #include <locale.h>
 #include <wchar.h>
 #include <wctype.h>
 
 // Checks if the characters is in the CJK range.
-int is_hanzi(wchar_t c);
+bool is_hanzi(wchar_t c);
 
 // Checks if the character is a latin/chinese punctuation.
-int is_punctuation(wchar_t c);
+bool is_punctuation(wchar_t c);
 
 // Returns the tone of the character.
-int wcpytone(wchar_t c);
+int get_pytone_wc(wchar_t c);
 
 // Returns the tone of a pinyin syllable.
-int get_pywstr_tone(const wchar_t *syllable);
+int get_pytone_wstr(const wchar_t *syllable);
 
 // Returns a ruby tag formatted string with tone classes. e.g.: <ruby class=tone4>例<rt>lì</rt></ruby>
 // The returned value must be freed.

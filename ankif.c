@@ -1,4 +1,5 @@
 #include "ankif.h"
+#include <stdio.h>
 
 // This functions is automatically called before main() to set up the locale.
 // Warning: GCC/Clang exclusive!
@@ -14,25 +15,25 @@ __attribute__((constructor)) static void init_ankif_locale(void){
 #endif
 }
 
-int is_hanzi(wchar_t c){
+bool is_hanzi(wchar_t c){
 	return (c >= 0x3400 && c <= 0x4DBF) ||
 		   (c >= 0x4E00 && c <= 0x9FFF) || 
 		   (c >= 0x20000 && c <= 0x2A6DF);
 }
 
-int is_punctuation(wchar_t c){
-	return c == L' '  || c == L'\t' || c == L'\n' || c == L'、' || 
-		   c == L'，' || c == L','  || c == L'.'  || c == L'。' || 
-		   c == L'？' || c == L'!'  || c == L'（' || c == L'）' || 
+bool is_punctuation(wchar_t c){
+	return c == L' '  || c == L'　' || c == L'\t' || c == L'\n' ||
+           c == L'、' || c == L'，' || c == L','  || 
+           c == L'.'  || c == L'。' || c == L'？' || c == L'!'  || 
+           c == L'（' || c == L'）' || c == L'「' || c == L'」' ||  
 		   c == L'('  || c == L')'  || c == L'【' || c == L'】' || 
 		   c == L'<'  || c == L'>'  || c == L'{'  || c == L'}'  || 
 		   c == L'['  || c == L']'  || c == L'"'  || c == L'\'' || 
 		   c == L'‘'  || c == L'’'  || c == L'“'  || c == L'”'  || 
-		   c == L'《' || c == L'》' || c == L'「' || c == L'」' || 
-           c == L'—'  || c == L'-';
+		   c == L'《' || c == L'》' || c == L'—'  || c == L'-';
 }
 
-int wcpytone(wchar_t c){
+int get_pytone_wc(wchar_t c){
 	switch(c){
 		// 1st Tone
 		case L'ā': case L'ē': case L'ī': case L'ō': case L'ū': case L'ǖ':
@@ -54,60 +55,62 @@ int wcpytone(wchar_t c){
 		case L'À': case L'È': case L'Ì': case L'Ò': case L'Ù': case L'Ǜ':
 			return 4;
 	}
+    // Neutral Tone
 	return 0;
 }
 
-int get_pywstr_tone(const wchar_t *syllable){
+int get_pytone_wstr(const wchar_t *syllable){
 	int i = 0; 
 	while(syllable[i] != L'\0'){
-		int tone = wcpytone(syllable[i++]);
+		int tone = get_pytone_wc(syllable[i++]);
 		if(tone != 0) return tone;
 	}
 	return 0; // Fall back to neutral tone
 }
 
 char *sprint_rubyf(const char *sentence, const char *pinyin){
+    printf("%s", pinyin);
     if(!sentence || !pinyin) return NULL;
 
 	// Convert UTF-8 sentence to wide characters
-	size_t sent_len = mbstowcs(NULL, sentence, 0); // Gets the number of wchars that will be written
-	if(sent_len == (size_t)-1) return NULL;
-	wchar_t *w_sent = malloc((sent_len + 1) * sizeof(wchar_t));
-	mbstowcs(w_sent, sentence, sent_len + 1); // The same function as above. But this time writing a nonzero amount to a valid address
+	size_t wsent_len = mbstowcs(NULL, sentence, 0); // Gets the number of wchars that will be written
+	if(wsent_len == (size_t)-1)
+        return NULL;
+	wchar_t *wsentence = malloc((wsent_len + 1) * sizeof(wchar_t));
+	mbstowcs(wsentence, sentence, wsent_len + 1); // The same function as above, but this time writing a nonzero amount to a valid address.
 
 	// Convert UTF-8 pinyin to wide characters
-	size_t py_len = mbstowcs(NULL, pinyin, 0);
-	if(py_len == (size_t)-1){
-		free(w_sent);
+	size_t wpy_len = mbstowcs(NULL, pinyin, 0);
+	if(wpy_len == (size_t)-1){
+		free(wsentence);
 		return NULL;
 	}
-	wchar_t *w_py = malloc((py_len + 1) * sizeof(wchar_t));
-	mbstowcs(w_py, pinyin, py_len + 1);
+	wchar_t *wpinyin = malloc((wpy_len + 1) * sizeof(wchar_t));
+	mbstowcs(wpinyin, pinyin, wpy_len + 1);
 
-	// Extract all pinyin tokens (separated by whitespace, punctuation, etc., keeping valid pinyin syllables/words intact)
-	wchar_t **py_tokens = malloc(py_len * sizeof(wchar_t*));
+	// Extract all pinyin tokens (separated by whitespace, punctuation, etc., keeping valid pinyin syllables or words intact)
+	wchar_t **py_tokens = malloc(wpy_len * sizeof(wchar_t*));
 	int py_count = 0;
-
 	size_t i = 0;
-	while(w_py[i] != L'\0'){
+	while(wpinyin[i] != L'\0'){
 		// Skip separators/punctuation
-		while(w_py[i] != L'\0' && (is_punctuation(w_py[i]) || iswdigit(w_py[i]))) i++;
+		while(wpinyin[i] != L'\0' && (is_punctuation(wpinyin[i]) || iswdigit(wpinyin[i]))) i++;
 
-		if(w_py[i] == L'\0') break;
+		if(wpinyin[i] == L'\0') break;
 
 		// Collect continuous characters as a token (pinyin syllables or words)
 		size_t start = i;
-		while(w_py[i] != L'\0' && !is_punctuation(w_py[i]) && !iswdigit(w_py[i])) i++;
+		while(wpinyin[i] != L'\0' && !is_punctuation(wpinyin[i]) && !iswdigit(wpinyin[i])) i++;
 
 		size_t len = i - start;
 		wchar_t *token = malloc((len + 1) * sizeof(wchar_t));
-		wcsncpy(token, &w_py[start], len);
+		wcsncpy(token, &wpinyin[start], len);
 		token[len] = L'\0';
 		py_tokens[py_count++] = token;
 	}
 
 	// Allocate output buffer
-	size_t out_max = (sent_len + py_len) * 30 + 1024;
+	size_t out_max = (wsent_len + wpy_len) * 30 + 1024;
 	wchar_t *w_out = calloc(out_max, sizeof(wchar_t));
 
 	// Iterate through the sentence: Hanzi characters get matched with pinyin tokens one-by-one.
@@ -115,13 +118,13 @@ char *sprint_rubyf(const char *sentence, const char *pinyin){
 	// if they match foreign words or structural elements found in the pinyin string.
 	int py_idx = 0;
 	size_t s_idx = 0;
-	while(s_idx < sent_len){
-		wchar_t c = w_sent[s_idx];
+	while(s_idx < wsent_len){
+		wchar_t c = wsentence[s_idx];
 
 		if(is_hanzi(c)){
 			if(py_idx < py_count){
 				wchar_t temp[128];
-				swprintf(temp, 128, L"<ruby class=tone%d>%lc<rt>%ls</rt></ruby>", get_pywstr_tone(py_tokens[py_idx]), c, py_tokens[py_idx]);
+				swprintf(temp, 128, L"<ruby class=tone%d>%lc<rt>%ls</rt></ruby>", get_pytone_wstr(py_tokens[py_idx]), c, py_tokens[py_idx]);
 				wcscat(w_out, temp);
 				py_idx++;
 			}else{
@@ -130,19 +133,19 @@ char *sprint_rubyf(const char *sentence, const char *pinyin){
 				wcscat(w_out, temp);
 			}
 			s_idx++;
-		}else if(is_punctuation(c)){
+		}else if(is_punctuation(c) || iswdigit(wsentence[s_idx])){
 			wchar_t temp[2] = {c};
 			wcscat(w_out, temp);
 			s_idx++;
 		}else{
 			// Check if this non-hanzi stretch forms a non-hanzi word present in pinyin tokens
-			size_t non_hanzi_start = s_idx;
-			while(s_idx < sent_len && !is_hanzi(w_sent[s_idx]) && !is_punctuation(w_sent[s_idx])){
+			size_t nh_start = s_idx;
+			while(s_idx < wsent_len && !is_hanzi(wsentence[s_idx]) && !is_punctuation(wsentence[s_idx]) && !iswdigit(wsentence[s_idx])){
 				s_idx++;
 			}
-			size_t nh_len = s_idx - non_hanzi_start;
+			size_t nh_len = s_idx - nh_start;
 			wchar_t *nh_str = malloc((nh_len + 1) * sizeof(wchar_t));
-			wcsncpy(nh_str, &w_sent[non_hanzi_start], nh_len);
+			wcsncpy(nh_str, &wsentence[nh_start], nh_len);
 			nh_str[nh_len] = L'\0';
 
 			// If it's pure whitespace/punctuation, just append it directly
@@ -170,8 +173,8 @@ char *sprint_rubyf(const char *sentence, const char *pinyin){
 	wcstombs(result, w_out, utf8_len + 1);
 
 	// Cleanup
-	free(w_sent);
-	free(w_py);
+	free(wsentence);
+	free(wpinyin);
 	for(int k = 0; k < py_count; k++){
 		free(py_tokens[k]);
 	}
@@ -198,7 +201,7 @@ char *sprint_ankif(char *sentence){
     char *tradRuby = trad ? tradRuby_buf : "";
     free(pinyin);
 
-    char *entrans_buf = zh2enshtrans(simp);
+    char *entrans_buf = NULL;//zh2enshtrans(simp);
     char *entrans = entrans_buf ? entrans_buf : "Error: Translation failed";
     if(entrans[strlen(entrans) - 1] == '\n') 
         entrans[strlen(entrans) - 1] = '\0'; // Avoid extra breaklines.
