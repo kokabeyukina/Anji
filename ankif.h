@@ -12,10 +12,10 @@
 #include <wctype.h>
 
 // Checks if the characters is in the CJK range.
-bool is_hanzi(wchar_t c);
+bool is_whanzi(wchar_t c);
 
-// Checks if the character is a latin/chinese punctuation.
-bool is_punctuation(wchar_t c);
+// Checks if the character is a character found in pynyin syllables.
+bool maybe_pywc(wchar_t c);
 
 // Returns the tone of the character.
 int get_pytone_wc(wchar_t c);
