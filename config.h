@@ -20,7 +20,8 @@ void fprint_helpmsg(FILE *fs);
 // Counts the number of lines. Returns the number of '\\n' + 1 or 0 if empty.
 size_t count_lines(const char *text);
 
-// Replaces '\\n' by '\\0' in the input buffer and returns an array of pointers to each string.
+// Returns an array of pointers to each string.
+// Replaces '\\n' by '\\0' in the buffer.
 // The returned value must be freed.
 char **split_lines(char *buffer, char **lnptrs, size_t *lnc);
 
@@ -53,7 +54,7 @@ typedef struct{
 
 // Returns a `Config` instance based on the CLI arguments.
 // The returned Config must be freed with `free_config`.
-Config make_config(int argc, char **argv);
+Config make_config(const int argc, const char **argv);
 
 // Frees the owned buffers of a `Config` instance.
 void free_config(Config *cfg);

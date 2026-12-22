@@ -152,7 +152,7 @@ static char *dup_str(const char *src){
     return copy;
 }
 
-Config make_config(int argc, char **argv){
+Config make_config(const int argc, const char **argv){
     if(argc < 0){
         fprintf(stderr, "Negative value passed to `argc`: %s\n", strerror(EINVAL));
         exit(1);
