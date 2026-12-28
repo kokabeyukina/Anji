@@ -7,6 +7,7 @@ CFLAGS = -Wall -Wextra
 IPATH = -I/usr/include/opencc -I/usr/include/glib-2.0 -I/usr/lib/x86_64-linux-gnu/glib-2.0/include
 LDLIBS = -lopencc -lglib-2.0 -licui18n -licuuc -licudata -lcurl
 DFLAGS = -MMD -MP
+DEBUGFLAGS = -fsanitize=address -g
 
 TARGET = anji
 BUILD_DIR = objs
@@ -31,12 +32,12 @@ file: $(TARGET)
 
 # Link the final target from all object files
 $(TARGET): $(OBJ)
-	$(CC) $(OBJ) -o $(TARGET) $(LDLIBS)
+	$(CC) $(OBJ) -o $(TARGET) $(LDLIBS) #$(DEBUGFLAGS)
 
 # Compile individual .c files into .o files inside objs/
 # Make ignores timestamps for dependencies after "|"
 $(BUILD_DIR)/%.o: %.c | $(BUILD_DIR) $(DEPS_DIR)
-	$(CC) $(IPATH) $(CFLAGS) $(DFLAGS) -MF $(DEPS_DIR)/$*.d -c $< -o $@
+	$(CC) $(IPATH) $(CFLAGS) $(DFLAGS) -MF $(DEPS_DIR)/$*.d -c $< -o $@ #$(DEBUGFLAGS)
 
 # Create the objs directory automatically if it doesn't exist
 $(BUILD_DIR) $(DEPS_DIR):

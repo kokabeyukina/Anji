@@ -86,7 +86,7 @@ char *sprint_rubyf(const char *sentence, const char *pinyin){
     if(sentence[0] == '\0' || pinyin[0] == '\0'){
         char *copy = strdup(sentence);
         if(!copy)
-            fprintf(stderr, "[sprint_rubyf] strdup failed: %s\n", strerror(errno ? errno : ENOMEM));
+            fprintf(stderr, "[sprint_rubyf] `strdup` failed: %s\n", strerror(errno ? errno : ENOMEM));
         return copy;
     }
 
@@ -99,32 +99,32 @@ char *sprint_rubyf(const char *sentence, const char *pinyin){
 	// Convert UTF-8 sentence to wide characters
 	size_t wsent_len = mbstowcs(NULL, sentence, 0); // Gets the number of wchars that will be written
 	if(wsent_len == (size_t)-1){
-        fprintf(stderr, "[sprint_rubyf] invalid UTF-8 in sentence: %s\n", strerror(errno));
+        fprintf(stderr, "[sprint_rubyf] Invalid UTF-8 in `sentence`: %s\n", strerror(errno));
         goto cleanup;
     }
 	wsentence = malloc((wsent_len + 1) * sizeof(wchar_t));
     if(!wsentence){
-        fprintf(stderr, "[sprint_rubyf] malloc failed for wsentence: %s\n", strerror(errno ? errno : ENOMEM));
+        fprintf(stderr, "[sprint_rubyf] `wsentence` memory allocation failed: %s\n", strerror(errno ? errno : ENOMEM));
         goto cleanup;
     }
     if(mbstowcs(wsentence, sentence, wsent_len + 1) == (size_t)-1){ // The same function as above, but this time writing a nonzero amount to a valid address.
-        fprintf(stderr, "[sprint_rubyf] failed to convert sentence to wchar: %s\n", strerror(errno));
+        fprintf(stderr, "[sprint_rubyf] Failed to convert `sentence` to wchar: %s\n", strerror(errno));
         goto cleanup;
     }
 
 	// Convert UTF-8 pinyin to wide characters
 	size_t wpy_len = mbstowcs(NULL, pinyin, 0);
 	if(wpy_len == (size_t)-1){
-        fprintf(stderr, "[sprint_rubyf] invalid UTF-8 in pinyin: %s\n", strerror(errno));
+        fprintf(stderr, "[sprint_rubyf] Invalid UTF-8 in `pinyin`: %s\n", strerror(errno));
         goto cleanup;
 	}
 	wpinyin = malloc((wpy_len + 1) * sizeof(wchar_t));
     if(!wpinyin){
-        fprintf(stderr, "[sprint_rubyf] malloc failed for wpinyin: %s\n", strerror(errno ? errno : ENOMEM));
+        fprintf(stderr, "[sprint_rubyf] `wpinyin` memory allocation failed: %s\n", strerror(errno ? errno : ENOMEM));
         goto cleanup;
     }
     if(mbstowcs(wpinyin, pinyin, wpy_len + 1) == (size_t)-1){
-        fprintf(stderr, "[sprint_rubyf] failed to convert pinyin to wchar: %s\n", strerror(errno));
+        fprintf(stderr, "[sprint_rubyf] Failed to convert `pinyin` to wchar: %s\n", strerror(errno));
         goto cleanup;
     }
 
@@ -132,7 +132,7 @@ char *sprint_rubyf(const char *sentence, const char *pinyin){
     // Anything that is not made of valid pinyin char ('z', 'l', 'ā', 'ǚ', ...) gets ignored or set to '\0'.
 	py_tokens = malloc((wpy_len + 1) * sizeof(wchar_t*));
     if(!py_tokens){
-        fprintf(stderr, "[sprint_rubyf] malloc failed for py_tokens: %s\n", strerror(errno ? errno : ENOMEM));
+        fprintf(stderr, "[sprint_rubyf] `py_tokens` memory allocation failed: %s\n", strerror(errno ? errno : ENOMEM));
         goto cleanup;
     }
 	int pytkn_count = 0;
@@ -158,7 +158,7 @@ char *sprint_rubyf(const char *sentence, const char *pinyin){
 	size_t output_maxlen = (wsent_len + wpy_len) * 30 + 1024;
 	woutput = calloc(output_maxlen, sizeof(wchar_t));
     if(!woutput){
-        fprintf(stderr, "[sprint_rubyf] malloc failed for woutput: %s\n", strerror(errno ? errno : ENOMEM));
+        fprintf(stderr, "[sprint_rubyf] `woutput` memory allocation failed: %s\n", strerror(errno ? errno : ENOMEM));
         goto cleanup;
     }
 
@@ -193,11 +193,11 @@ char *sprint_rubyf(const char *sentence, const char *pinyin){
                 );
 			}
             if(written < 0){
-                fprintf(stderr, "[sprint_rubyf] swprintf failed on hanzi at index %zu\n", sent_i);
+                fprintf(stderr, "[sprint_rubyf] `swprintf` failed on hanzi at index %zu\n", sent_i);
                 goto cleanup;
             }
             if(out_i + written >= output_maxlen){
-                fprintf(stderr, "[sprint_rubyf] output buffer overflow\n");
+                fprintf(stderr, "[sprint_rubyf] Output buffer overflow\n");
                 goto cleanup;
             }
             // wcscat(woutput, temp);
@@ -211,7 +211,7 @@ char *sprint_rubyf(const char *sentence, const char *pinyin){
 			size_t nh_len = sent_i - nh_start;
 
             if(out_i + nh_len >= output_maxlen){
-                fprintf(stderr, "[sprint_rubyf] output buffer overflow\n");
+                fprintf(stderr, "[sprint_rubyf] Output buffer overflow\n");
                 goto cleanup;
             }
             // wcsncat(woutput, &wsentence[nh_start], nh_len);
@@ -224,7 +224,7 @@ char *sprint_rubyf(const char *sentence, const char *pinyin){
                 pytkn_i++;
 		}else{
             if(out_i + 1 >= output_maxlen){
-                fprintf(stderr, "[sprint_rubyf] output buffer overflow\n");
+                fprintf(stderr, "[sprint_rubyf] Output buffer overflow\n");
                 goto cleanup;
             }
 			// wchar_t temp[2] = {c, L'\0'};
@@ -238,16 +238,16 @@ char *sprint_rubyf(const char *sentence, const char *pinyin){
 	// Convert result back to UTF-8
 	size_t utf8_len = wcstombs(NULL, woutput, 0);
 	if(utf8_len == (size_t)-1){
-        fprintf(stderr, "[sprint_rubyf] invalid wchar in woutput: %s\n", strerror(errno));
+        fprintf(stderr, "[sprint_rubyf] Invalid wchar in `woutput`: %s\n", strerror(errno));
         goto cleanup;
 	}
 	result = malloc((utf8_len + 1) * sizeof(char));
     if(!result){
-        fprintf(stderr, "[sprint_rubyf] malloc failed for result: %s\n", strerror(errno ? errno : ENOMEM));
+        fprintf(stderr, "[sprint_rubyf] `result` memory allocation failed: %s\n", strerror(errno ? errno : ENOMEM));
         goto cleanup;
     }
 	if(wcstombs(result, woutput, utf8_len + 1) == (size_t)-1){
-        fprintf(stderr, "[sprint_rubyf] failed converting woutput to UTF-8: %s\n", strerror(errno));
+        fprintf(stderr, "[sprint_rubyf] Failed converting `woutput` to UTF-8: %s\n", strerror(errno));
         free(result);
         result = NULL;
         goto cleanup;
@@ -268,7 +268,7 @@ char *sprint_ankif(const char *sentence){
     // return result2;
 
     if(!sentence){
-        fprintf(stderr, "[sprint_ankif] NULL sentence\n");
+        fprintf(stderr, "[sprint_ankif] `sentence` is NULL\n");
         return NULL;
     }
 
@@ -281,23 +281,23 @@ char *sprint_ankif(const char *sentence){
     char *result = NULL;
 
     if(st_convert(sentence, &simp, &trad) != 0){
-        fprintf(stderr, "[sprint_ankif] st_convert failed\n");
+        fprintf(stderr, "[sprint_ankif] `st_convert` failed\n");
         goto cleanup;
     }
     if(!simp){
-        fprintf(stderr, "[sprint_ankif] st_convert didn't set a simplified sentence\n");
+        fprintf(stderr, "[sprint_ankif] `st_convert` didn't set a simplified sentence\n");
         goto cleanup;
     }
 
     pinyin = get_pinyin(simp);
     if(!pinyin){
-        fprintf(stderr, "[sprint_ankif] get_pinyin failed\n");
+        fprintf(stderr, "[sprint_ankif] `get_pinyin` failed\n");
         goto cleanup;
     }
 
     rbsimp = sprint_rubyf(simp, pinyin);
     if(!rbsimp){
-        fprintf(stderr, "[sprint_ankif] sprint_rubyf failed for simplified text\n");
+        fprintf(stderr, "[sprint_ankif] `sprint_rubyf` failed for simplified text\n");
         goto cleanup;
     }
 
@@ -305,7 +305,7 @@ char *sprint_ankif(const char *sentence){
     if(trad){
         rbtrad_buf = sprint_rubyf(trad, pinyin);
         if(!rbtrad_buf){
-            fprintf(stderr, "[sprint_ankif] sprint_rubyf failed for traditional text\n");
+            fprintf(stderr, "[sprint_ankif] `sprint_rubyf` failed for traditional text\n");
             goto cleanup;
         }
         rbtrad = rbtrad_buf;
@@ -319,12 +319,12 @@ char *sprint_ankif(const char *sentence){
     size_t out_len = strlen(rbsimp) + 1 + strlen(rbtrad) + 1 + entrans_len + 1 + 1;
     result = malloc(out_len * sizeof(char));
     if(!result){
-        fprintf(stderr, "[sprint_ankif] malloc failed for result\n");
+        fprintf(stderr, "[sprint_ankif] `result` memory allocation failed\n");
         goto cleanup;
     }
     int written = snprintf(result, out_len, "%s|%s|%.*s\n", rbsimp, rbtrad, (int)entrans_len, entrans);
     if(written < 0 || (size_t)written >= out_len){
-        fprintf(stderr, "[sprint_ankif] sprintf failed or truncated\n");
+        fprintf(stderr, "[sprint_ankif] `sprintf` failed or truncated\n");
         free(result);
         result = NULL;
         goto cleanup;

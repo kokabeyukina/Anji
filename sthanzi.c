@@ -2,7 +2,7 @@
 
 char *get_pinyin(const char *sentence){
     if(!sentence){
-        fprintf(stderr, "[get_pinyin] sentence is NULL\n");
+        fprintf(stderr, "[get_pinyin] `sentence` is NULL\n");
         return NULL;
     }
 
@@ -19,7 +19,7 @@ char *get_pinyin(const char *sentence){
     // Opens the transliterator
     trans = utrans_openU(id, -1, UTRANS_FORWARD, NULL, -1, NULL, &status);
     if(U_FAILURE(status)){
-        fprintf(stderr, "[get_pinyin] failed to open ICU transliterator: %s\n", u_errorName(status));
+        fprintf(stderr, "[get_pinyin] Failed to open ICU transliterator: %s\n", u_errorName(status));
         trans = NULL;
         return NULL;
     }
@@ -30,7 +30,7 @@ char *get_pinyin(const char *sentence){
     if(status == U_BUFFER_OVERFLOW_ERROR) 
         status = U_ZERO_ERROR;
     if(U_FAILURE(status) || upinyin_len < 0){
-        fprintf(stderr, "[get_pinyin] failed measuring UTF-8 input: %s\n", u_errorName(status));
+        fprintf(stderr, "[get_pinyin] Failed measuring UTF-8 input: %s\n", u_errorName(status));
         goto cleanup;
     }
 
@@ -38,13 +38,13 @@ char *get_pinyin(const char *sentence){
     int32_t upinyin_capacity = upinyin_len * 6 + 10;
     upinyin = malloc((size_t)upinyin_capacity * sizeof(UChar));
     if(!upinyin){
-        fprintf(stderr, "[get_pinyin] memory allocation failed for UChar buffer\n");
+        fprintf(stderr, "[get_pinyin] `upinyin` memory allocation failed\n");
         goto cleanup;
     }
 
     u_strFromUTF8(upinyin, upinyin_capacity, &upinyin_len, sentence, -1, &status);
     if(U_FAILURE(status)){
-        fprintf(stderr, "[get_pinyin] error converting UTF-8 to UChar: %s\n", u_errorName(status));
+        fprintf(stderr, "[get_pinyin] Error converting UTF-8 to UChar: %s\n", u_errorName(status));
         goto cleanup;
     }
 
@@ -52,7 +52,7 @@ char *get_pinyin(const char *sentence){
     int32_t limit = upinyin_len;
     utrans_transUChars(trans, upinyin, &upinyin_len, upinyin_capacity, 0, &limit, &status);
     if(U_FAILURE(status) || limit < 0){
-        fprintf(stderr, "[get_pinyin] error during transliteration: %s\n", u_errorName(status));
+        fprintf(stderr, "[get_pinyin] Error during transliteration: %s\n", u_errorName(status));
         goto cleanup;
     }
 
@@ -62,19 +62,19 @@ char *get_pinyin(const char *sentence){
     if(status == U_BUFFER_OVERFLOW_ERROR) 
         status = U_ZERO_ERROR;
     if(U_FAILURE(status) || pinyin_len < 0){
-        fprintf(stderr, "[get_pinyin] failed measuring UTF-8 output: %s\n", u_errorName(status));
+        fprintf(stderr, "[get_pinyin] Failed measuring UTF-8 output: %s\n", u_errorName(status));
         goto cleanup;
     }
 
     pinyin = malloc(pinyin_len + 1);
     if(!pinyin){
-        fprintf(stderr, "[get_pinyin] memory allocation failed\n");
+        fprintf(stderr, "[get_pinyin] `pinyin` memory allocation failed\n");
         goto cleanup;
     }
 
     u_strToUTF8(pinyin, pinyin_len + 1, NULL, upinyin, limit, &status);
     if(U_FAILURE(status)){
-        fprintf(stderr, "[get_pinyin] error converting UChar back to UTF-8: %s\n", u_errorName(status));
+        fprintf(stderr, "[get_pinyin] Error converting UChar back to UTF-8: %s\n", u_errorName(status));
         free(pinyin);
         pinyin = NULL;
         goto cleanup;
@@ -87,9 +87,9 @@ cleanup:
     return pinyin; // Caller must free
 }
 
-int is_traditional(const char *str){
-    if(!str){
-        fprintf(stderr, "[is_traditional] invalid str pointer\n");
+int is_traditional(const char *sentence){
+    if(!sentence){
+        fprintf(stderr, "[is_traditional] `sentence` is NULL\n");
         return -1;
     }
 
@@ -99,14 +99,14 @@ int is_traditional(const char *str){
         return -1;
     }
 
-	char *converted = opencc_convert_utf8(converter, str, strlen(str));
+	char *converted = opencc_convert_utf8(converter, sentence, strlen(sentence));
 	if(!converted){
         fprintf(stderr, "[is_traditional] opencc_convert_utf8 couldn't convert the sentence: %s\n", opencc_error());
         opencc_close(converter);
         return -1;
 	}
 
-	bool different = (strcmp(str, converted) != 0) ? 1 : 0;
+	bool different = (strcmp(sentence, converted) != 0) ? 1 : 0;
 
     opencc_convert_utf8_free(converted);
 	opencc_close(converter);
@@ -115,7 +115,7 @@ int is_traditional(const char *str){
 
 int st_convert(const char *original, char **simp_out, char **trad_out){
     if(!original){
-        fprintf(stderr, "[st_convert] original is NULL\n");
+        fprintf(stderr, "[st_convert] `original` is NULL\n");
         return 1;
     }
 
@@ -124,7 +124,7 @@ int st_convert(const char *original, char **simp_out, char **trad_out){
 
 	int is_trad = is_traditional(original);
     if(is_trad == -1){
-        fprintf(stderr, "[st_convert] is_traditional encountered an error\n");
+        fprintf(stderr, "[st_convert] `is_traditional` encountered an error\n");
         free(*simp_out);
         free(*trad_out);
         return 1;
@@ -132,7 +132,7 @@ int st_convert(const char *original, char **simp_out, char **trad_out){
 	
 	opencc_t converter = opencc_open(is_trad ? "t2s.json" : "s2t.json");
 	if(converter == (opencc_t)-1){
-        fprintf(stderr, "[st_convert] opencc_open couldn't create a converter: %s\n", opencc_error());
+        fprintf(stderr, "[st_convert] `opencc_open` couldn't create a converter: %s\n", opencc_error());
         free(*simp_out);
         free(*trad_out);
         return 1;
@@ -140,7 +140,7 @@ int st_convert(const char *original, char **simp_out, char **trad_out){
 
     char *converted = opencc_convert_utf8(converter, original, strlen(original));
     if(!converted){
-        fprintf(stderr, "[st_convert] opencc_convert_utf8 couldn't convert the sentence: %s\n", opencc_error());
+        fprintf(stderr, "[st_convert] `opencc_convert_utf8` couldn't convert the sentence: %s\n", opencc_error());
         free(*simp_out);
         free(*trad_out);
         opencc_close(converter);

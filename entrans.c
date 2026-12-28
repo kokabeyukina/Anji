@@ -5,21 +5,24 @@ char *zh2enshtrans(char *zh_sentence){
 
     size_t cmd_len = strlen(zh_sentence) + 32;
     char *command = malloc(cmd_len);
-    if(!command) return NULL;
-
+    if(!command){
+        fprintf(stderr, "[zh2enshtrans] Command buffer memory allocation failed\n");
+        return NULL;
+    }
     snprintf(command, cmd_len, "trans -b zh:en \"%s\"", zh_sentence); // -b means brief output (just the translation)
 
     FILE *fp = popen(command, "r");
     free(command);
-    if(fp == NULL){
-        perror("Failed to run command");
+    if(!fp){
+        fprintf(stderr, "[zh2enshtrans] Failed to run command\n");
         return NULL;
     }
 
-    size_t bsize = 256;
+    size_t buf_size = 256;
     size_t total_len = 0;
-    char *buffer = malloc(bsize);
+    char *buffer = malloc(buf_size);
     if(!buffer){
+        fprintf(stderr, "[zh2enshtrans] Command return buffer memory allocation failed\n");
         pclose(fp);
         return NULL;
     }
@@ -30,11 +33,11 @@ char *zh2enshtrans(char *zh_sentence){
         size_t chunk_len = strlen(chunk);
         
         // Resize buffer if the new content exceeds current capacity
-        if(total_len + chunk_len >= bsize){
-            bsize *= 2; // Double the buffer size
-            char *new_buffer = realloc(buffer, bsize);
+        if(total_len + chunk_len >= buf_size){
+            buf_size *= 2; // Double the buffer size
+            char *new_buffer = realloc(buffer, buf_size);
             if(!new_buffer){
-                perror("Allocation failed");
+                fprintf(stderr, "[zh2enshtrans] Command return buffer memory reallocation failed\n");
                 free(buffer);
                 pclose(fp);
                 return NULL;
