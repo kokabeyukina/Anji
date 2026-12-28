@@ -1,120 +1,164 @@
 #include "sthanzi.h"
 
-char *han2pin(const char *input_utf8){
+char *get_pinyin(const char *sentence){
+    if(!sentence){
+        fprintf(stderr, "[get_pinyin] sentence is NULL\n");
+        return NULL;
+    }
+
+    char *pinyin = NULL;
+    UChar *upinyin = NULL;
+    UTransliterator *trans = NULL;
     UErrorCode status = U_ZERO_ERROR;
-    const char* trans_id = "Han-Latin"; 
-    
+
     // Converts the ID to ICU's internal UTF-16 format (UChar)
     UChar id[100];
-    u_charsToUChars(trans_id, id, strlen(trans_id) + 1);
+    const char *trans_id = "Han-Latin"; 
+    u_charsToUChars(trans_id, id, (int32_t)strlen(trans_id) + 1);
     
     // Opens the transliterator
-    UTransliterator* trans = utrans_openU(id, -1, UTRANS_FORWARD, NULL, -1, NULL, &status);
+    trans = utrans_openU(id, -1, UTRANS_FORWARD, NULL, -1, NULL, &status);
     if(U_FAILURE(status)){
-        printf("Failed to open ICU transliterator: %s\n", u_errorName(status));
-        exit(1);
+        fprintf(stderr, "[get_pinyin] failed to open ICU transliterator: %s\n", u_errorName(status));
+        trans = NULL;
+        return NULL;
     }
 
-    // 1. Query required size for UTF-16 text conversion
-    int32_t text_len = 0;
-    u_strFromUTF8(NULL, 0, &text_len, input_utf8, -1, &status);
-    status = U_ZERO_ERROR; // Reset error from query overflow
+    // 1. Query required size for UTF-16 upinyin conversion
+    int32_t upinyin_len = 0;
+    u_strFromUTF8(NULL, 0, &upinyin_len, sentence, -1, &status);
+    if(status == U_BUFFER_OVERFLOW_ERROR) 
+        status = U_ZERO_ERROR;
+    if(U_FAILURE(status) || upinyin_len < 0){
+        fprintf(stderr, "[get_pinyin] failed measuring UTF-8 input: %s\n", u_errorName(status));
+        goto cleanup;
+    }
 
     // Allocate buffer with extra room for potential expansion during transliteration
-    int32_t text_capacity = text_len * 5 + 10;
-    UChar *text = malloc(text_capacity * sizeof(UChar));
-    if (!text) {
-        printf("Memory allocation failed\n");
-        utrans_close(trans);
-        exit(1);
+    int32_t upinyin_capacity = upinyin_len * 6 + 10;
+    upinyin = malloc((size_t)upinyin_capacity * sizeof(UChar));
+    if(!upinyin){
+        fprintf(stderr, "[get_pinyin] memory allocation failed for UChar buffer\n");
+        goto cleanup;
     }
 
-    u_strFromUTF8(text, text_capacity, &text_len, input_utf8, -1, &status);
+    u_strFromUTF8(upinyin, upinyin_capacity, &upinyin_len, sentence, -1, &status);
     if(U_FAILURE(status)){
-        printf("Error converting UTF-8 to UChar: %s\n", u_errorName(status));
-        free(text);
-        utrans_close(trans);
-        exit(1);
+        fprintf(stderr, "[get_pinyin] error converting UTF-8 to UChar: %s\n", u_errorName(status));
+        goto cleanup;
     }
 
     // 2. Performs the transliteration in-place
-    int32_t limit = text_len;
-    utrans_transUChars(trans, text, &text_len, text_capacity, 0, &limit, &status);
-    if(U_FAILURE(status)){
-        printf("Error during transliteration: %s\n", u_errorName(status));
-        free(text);
-        utrans_close(trans);
-        exit(1);
+    int32_t limit = upinyin_len;
+    utrans_transUChars(trans, upinyin, &upinyin_len, upinyin_capacity, 0, &limit, &status);
+    if(U_FAILURE(status) || limit < 0){
+        fprintf(stderr, "[get_pinyin] error during transliteration: %s\n", u_errorName(status));
+        goto cleanup;
     }
 
     // 3. Query required size for back-conversion to UTF-8
-    int32_t utf8_len = 0;
-    u_strToUTF8(NULL, 0, &utf8_len, text, limit, &status);
-    status = U_ZERO_ERROR;
-
-    char *output_utf8 = malloc(utf8_len + 1);
-    if (!output_utf8) {
-        printf("Memory allocation failed\n");
-        free(text);
-        utrans_close(trans);
-        exit(1);
+    int32_t pinyin_len = 0;
+    u_strToUTF8(NULL, 0, &pinyin_len, upinyin, limit, &status);
+    if(status == U_BUFFER_OVERFLOW_ERROR) 
+        status = U_ZERO_ERROR;
+    if(U_FAILURE(status) || pinyin_len < 0){
+        fprintf(stderr, "[get_pinyin] failed measuring UTF-8 output: %s\n", u_errorName(status));
+        goto cleanup;
     }
 
-    u_strToUTF8(output_utf8, utf8_len + 1, NULL, text, limit, &status);
+    pinyin = malloc(pinyin_len + 1);
+    if(!pinyin){
+        fprintf(stderr, "[get_pinyin] memory allocation failed\n");
+        goto cleanup;
+    }
+
+    u_strToUTF8(pinyin, pinyin_len + 1, NULL, upinyin, limit, &status);
     if(U_FAILURE(status)){
-        printf("Error converting UChar back to UTF-8: %s\n", u_errorName(status));
-        free(text);
-        free(output_utf8);
-        utrans_close(trans);
-        exit(1);
+        fprintf(stderr, "[get_pinyin] error converting UChar back to UTF-8: %s\n", u_errorName(status));
+        free(pinyin);
+        pinyin = NULL;
+        goto cleanup;
     }
     
-    // Cleanup temporary UChar buffer and transliterator
-    free(text);
-    utrans_close(trans);
+cleanup:
+    free(upinyin);
+    if(trans) utrans_close(trans);
     
-    return output_utf8; // Remember to free() this pointer in the calling function
+    return pinyin; // Caller must free
 }
 
-bool is_traditional(const char *str){
-	opencc_t t2s = opencc_open("t2s.json");
-	if(t2s == (opencc_t)-1) return false;
+int is_traditional(const char *str){
+    if(!str){
+        fprintf(stderr, "[is_traditional] invalid str pointer\n");
+        return -1;
+    }
 
-	char *converted = opencc_convert_utf8(t2s, str, strlen(str));
-	bool different = false;
-	if(converted){
-		if(strcmp(str, converted) != 0) different = true;
-		opencc_convert_utf8_free(converted);
+	opencc_t converter = opencc_open("t2s.json");
+	if(converter == (opencc_t)-1){
+        fprintf(stderr, "[is_traditional] opencc_open couldn't create a converter: %s\n", opencc_error());
+        return -1;
+    }
+
+	char *converted = opencc_convert_utf8(converter, str, strlen(str));
+	if(!converted){
+        fprintf(stderr, "[is_traditional] opencc_convert_utf8 couldn't convert the sentence: %s\n", opencc_error());
+        opencc_close(converter);
+        return -1;
 	}
-	opencc_close(t2s);
+
+	bool different = (strcmp(str, converted) != 0) ? 1 : 0;
+
+    opencc_convert_utf8_free(converted);
+	opencc_close(converter);
 	return different;
 }
 
-void st_convert(const char *original, char **simplified, char **traditional){
-	*simplified = strdup(original);
-	*traditional = strdup(original);
+int st_convert(const char *original, char **simp_out, char **trad_out){
+    if(!original){
+        fprintf(stderr, "[st_convert] original is NULL\n");
+        return 1;
+    }
 
-	bool is_trad = is_traditional(original);
+	*simp_out = strdup(original);
+	*trad_out = strdup(original);
+
+	int is_trad = is_traditional(original);
+    if(is_trad == -1){
+        fprintf(stderr, "[st_convert] is_traditional encountered an error\n");
+        free(*simp_out);
+        free(*trad_out);
+        return 1;
+    }
 	
 	opencc_t converter = opencc_open(is_trad ? "t2s.json" : "s2t.json");
+	if(converter == (opencc_t)-1){
+        fprintf(stderr, "[st_convert] opencc_open couldn't create a converter: %s\n", opencc_error());
+        free(*simp_out);
+        free(*trad_out);
+        return 1;
+    }
 
-	if(converter != (opencc_t)-1){
-		char *converted = opencc_convert_utf8(converter, original, strlen(original));
-		if(converted){
-			if(strcmp(original, converted) != 0){
-				if(is_trad){
-					free(*simplified);
-					*simplified = strdup(converted);
-				}else{
-					free(*traditional);
-					*traditional = strdup(converted);
-				}
-			}else{
-				free(*traditional);
-				*traditional = NULL;
-			}
-			opencc_convert_utf8_free(converted);
-		}
-		opencc_close(converter);
-	}
+    char *converted = opencc_convert_utf8(converter, original, strlen(original));
+    if(!converted){
+        fprintf(stderr, "[st_convert] opencc_convert_utf8 couldn't convert the sentence: %s\n", opencc_error());
+        free(*simp_out);
+        free(*trad_out);
+        opencc_close(converter);
+        return 1;
+    }
+
+    if(strcmp(original, converted) == 0){
+        free(*trad_out);
+        *trad_out = NULL;
+    }else if(is_trad){
+        free(*simp_out);
+        *simp_out = strdup(converted);
+    }else{
+        free(*trad_out);
+        *trad_out = strdup(converted);
+    }
+
+    opencc_convert_utf8_free(converted);
+    opencc_close(converter);
+    return 0;
 }

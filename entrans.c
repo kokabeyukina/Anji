@@ -1,6 +1,6 @@
 #include "entrans.h"
 
-char* zh2enshtrans(char *zh_sentence){
+char *zh2enshtrans(char *zh_sentence){
     if(!zh_sentence) return NULL;
 
     size_t cmd_len = strlen(zh_sentence) + 32;
@@ -48,5 +48,5 @@ char* zh2enshtrans(char *zh_sentence){
     }
 
     pclose(fp);
-    return buffer; // Remember to use free() on the caller function
+    return buffer; // Caller must Free
 }
