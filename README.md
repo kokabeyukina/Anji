@@ -1,56 +1,80 @@
 # Anji
 
-A simple string formatter made in C. It takes a series of Chinese sentences
-and returns each of those in Anki import format.
+A CLI string formatter written in C that converts Chinese sentences into
+[Anki](https://apps.ankiweb.net/) import formatted lines.
 
 ## Usage
 
 ### Input
 
-The sentences can be passed one by one in the command line or a file stream can
-be passed using `< [file]`. The sentences in the file must be divided by a new
-line. If both, command line arguments and file stream, are passed, the line
-arguments shall be ignored. The sentences can be in either simplified or
-traditional Chinese. The current version does not support any type of flags.
+Sentences can be provided in three ways; and all three can be combined:
+<!-- markdownlint-disable MD013 -->
+* **Arguments:** Pass sentences directly on the command line (`anji "sentence 1" "sentence 2"`).
+* **Input file:** Pass a newline-delimited file with `--in` (`anji --in=file.txt`).
+* **Standard input:** Pipe or redirect text into the program (`anji < file.txt` or `command | anji`).
+<!-- markdownlint-enable MD013 -->
+The sentences contained in the files must be divided by a new line.
+The sentences can be in either simplified or traditional Chinese.
 
 ### Output
 
-The output is normally simply drawn to the screen as any other CLI program, so
-it can be redirected to another program using `|` or logged into a file using
-`> [file]`. Since this program is meant for Anki importing, it is strongly
-recommended to log the output into a `.txt` file.\
-The format of the output should look like `[Simplified]|[Traditional]|[English]`.
-The Simplified and Traditional fields contain the original sentence where each
-*hanzi* is inside a `<ruby>` tag with its pinyin inside a `<rt>` tag. Each *hanzi*
-also has a class for its tone: `class=tone0` for neutral tone, `class=tone1` for
-the 1st tone, and so on. If the sentence is ambiguous (being the same both in
-simplified and traditional), the Traditional field shall be an empty string.
-Finally, the English field is just the English translation of the sentence.
+By default, output is written to `stdout` so you can pipe it to another command
+or redirect it to a file (`> out.txt`). Logging to a `.txt` file is recommended
+for importing into Anki.
+
+If you specify `--out`, results are written to that file instead of `stdout`,
+unless you also pass `-p` to force printing to `stdout`.
+
+Each output line uses pipe-separated fields:
+
+```text
+[Simplified]|[Traditional]|[English]
+```
+
+* **Simplified & Traditional:** Each *hanzi* character is wrapped in a `<ruby>`
+    tag with its pinyin in `<rt>` and a tone class (`tone0` for neutral,
+    `tone1`-`tone4` for tones 1-4). If a sentence is identical in both scripts,
+    the Traditional field is left empty.
+* **English:** The English translation of the sentence.
+
+### Flags
+<!-- markdownlint-disable MD013 -->
+| Flag    | Example             | Description                                                                                          |
+| ------- | ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `-h`    | `anji -h`           | Prints basic usage information and exits.                                                            |
+| `--in`  | `--in=infile.txt`   | Reads sentences from the specified file; Defaults to `--in=in.txt` if passed as `--in` or `--in=`.   |
+| `--out` | `--out=outfile.txt` | Writes output to the specified file; Defaults to `--out=out.txt` if passed as `--out` or `--out=`.   |
+| `-p`    | `anji --out -p`     | Forces printing to stdout even if `--out` is set.                                                    |
+<!-- markdownlint-enable MD013 -->
 
 ### Examples
 
 #### Inputs
 
 ```bash
-./anji "这就是一个例句。" "这也是另一个例句。"
+./anji --out -p "这就是一个例句。" "大象爬上了山"
 ```
 
 ```bash
-./anji < in.txt > out.txt
+cat in.txt | ./anji > out.txt
 ```
 
 #### Outputs
 <!-- markdownlint-disable MD013 -->
 ```txt
 <ruby class=tone4>这<rt>zhè</rt></ruby><ruby class=tone4>就<rt>jiù</rt></ruby><ruby class=tone4>是<rt>shì</rt></ruby><ruby class=tone1>一<rt>yī</rt></ruby><ruby class=tone4>个<rt>gè</rt></ruby><ruby class=tone4>例<rt>lì</rt></ruby><ruby class=tone4>句<rt>jù</rt></ruby>。|<ruby class=tone4>這<rt>zhè</rt></ruby><ruby class=tone4>就<rt>jiù</rt></ruby><ruby class=tone4>是<rt>shì</rt></ruby><ruby class=tone1>一<rt>yī</rt></ruby><ruby class=tone4>個<rt>gè</rt></ruby><ruby class=tone4>例<rt>lì</rt></ruby><ruby class=tone4>句<rt>jù</rt></ruby>。|This is an example sentence.
+<ruby class=tone4>大<rt>dà</rt></ruby><ruby class=tone4>象<rt>xiàng</rt></ruby><ruby class=tone2>爬<rt>pá</rt></ruby><ruby class=tone4>上<rt>shàng</rt></ruby><ruby class=tone0>了<rt>le</rt></ruby><ruby class=tone1>山<rt>shān</rt></ruby>||The elephant climbed up the mountain
 ```
 <!-- markdownlint-enable MD013 -->
 
 ## Compatibility
 
-The use of tools like [Make](https://www.gnu.org/software/make/) and
-[Translate-shell](https://github.com/soimort/translate-shell) makes this version
-only immediately compatible with Linux systems. Functions like `isatty` also make
-this cross-system compatibility harder, although it can be easily managed on
-some future version with some macro definitions. Opencc and Unicode libraries
-should be installed too.
+The current version targets Linux systems due to its reliance on
+[Make](https://www.gnu.org/software/make/), [Translate-shell](https://github.com/soimort/translate-shell)
+and POSIX calls such as `isatty` (which can be guarded with preprocessor macros
+in future versions).
+
+### Dependencies
+
+* **Opencc** (for Simplified/Traditional conversion)
+* **Unicode** libraries
