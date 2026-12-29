@@ -21,11 +21,11 @@ DEP = $(patsubst %.c, $(DEPS_DIR)/%.d, $(SRC))
 # Default target
 all: $(TARGET)
 
-test: $(TARGET)
-	./$(TARGET) "这只是（一个）例句，你可以忽略其含义。仅仅aaçaa是为 了Test不同(de的)标 test2 点<b>符号</b>吗？例句一【例句二】例句三test3、(test4)例句( test5) 四「例句五」。"
+pinyin_test: $(TARGET)
+	./$(TARGET) "这就是例句，你可以忽略其含义。" "包含<b>加粗文本</b>的句子" "包含дaйфж特殊بلس字符çãô的句子？" " 以空格开头 " "hàn汉字(前后 )的de准确 pīn拼音?"
 
-convert: $(TARGET)
-	./$(TARGET) "繁體句子" "简体句子" "中文句子"
+convert_test: $(TARGET)
+	./$(TARGET) "繁體句子" "简体句子" "中文句子" "包含两种漢字的句子"
 
 mao: $(TARGET)
 	./$(TARGET) "毛泽东（1893年12月26日—1976年9月9日），字润之（原作咏芝，后改润芝），笔名子任，湖南湘潭人，伟大的马克思主义者，伟大的无产阶级革命家、战略家、理论家，中国共产党、中国人民解放军和中华人民共和国的主要缔造者和领导人。"

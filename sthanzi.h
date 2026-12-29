@@ -14,8 +14,10 @@
 // The returned value must be freed.
 char *get_pinyin(const char *input_utf8);
 
-// Converts a sentence to its opposite type (simplified or traditional) and writes each into its designated pointer.
-// Warning: Sets traditional to NULL if simplified and traditional are the same!!
+// Converts the sentence into simplified and traditional.
+// If the original sentence contains both traditional and simplified characters, 
+// the string set to `simplified` will be simply a copy of `original`.
+// Warning: Sets traditional to NULL if simplified and traditional versions are the same!!
 // Returns 0 if nothing goes wrong.
 int st_convert(const char *original, char **simplified, char **traditional);
 
