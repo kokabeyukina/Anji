@@ -24,6 +24,9 @@ all: $(TARGET)
 test: $(TARGET)
 	./$(TARGET) "这只是（一个）例句，你可以忽略其含义。仅仅aaçaa是为 了Test不同(de的)标 test2 点<b>符号</b>吗？例句一【例句二】例句三test3、(test4)例句( test5) 四「例句五」。"
 
+convert: $(TARGET)
+	./$(TARGET) "繁體句子" "简体句子" "中文句子"
+
 mao: $(TARGET)
 	./$(TARGET) "毛泽东（1893年12月26日—1976年9月9日），字润之（原作咏芝，后改润芝），笔名子任，湖南湘潭人，伟大的马克思主义者，伟大的无产阶级革命家、战略家、理论家，中国共产党、中国人民解放军和中华人民共和国的主要缔造者和领导人。"
 
@@ -32,12 +35,14 @@ file: $(TARGET)
 
 # Link the final target from all object files
 $(TARGET): $(OBJ)
-	$(CC) $(OBJ) -o $(TARGET) $(LDLIBS) #$(DEBUGFLAGS)
+	$(CC) $(OBJ) -o $(TARGET) $(LDLIBS) 
+#$(DEBUGFLAGS)
 
 # Compile individual .c files into .o files inside objs/
 # Make ignores timestamps for dependencies after "|"
 $(BUILD_DIR)/%.o: %.c | $(BUILD_DIR) $(DEPS_DIR)
-	$(CC) $(IPATH) $(CFLAGS) $(DFLAGS) -MF $(DEPS_DIR)/$*.d -c $< -o $@ #$(DEBUGFLAGS)
+	$(CC) $(IPATH) $(CFLAGS) $(DFLAGS) -MF $(DEPS_DIR)/$*.d -c $< -o $@ 
+#$(DEBUGFLAGS)
 
 # Create the objs directory automatically if it doesn't exist
 $(BUILD_DIR) $(DEPS_DIR):

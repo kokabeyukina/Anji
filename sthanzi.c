@@ -87,78 +87,86 @@ cleanup:
     return pinyin; // Caller must free
 }
 
-int is_traditional(const char *sentence){
-    if(!sentence){
-        fprintf(stderr, "[is_traditional] `sentence` is NULL\n");
-        return -1;
+int st_convert(const char *original, char **simp_out, char **trad_out){
+    if(!original || !simp_out || !trad_out){
+        fprintf(stderr, 
+                "[st_convert] Invalid NULL argument (original=%p, simp_out=%p, trad_out=%p)\n",
+                (const void *)original, (void *)simp_out, (void *)trad_out);
+        return 1;
     }
 
-	opencc_t converter = opencc_open("t2s.json");
-	if(converter == (opencc_t)-1){
-        fprintf(stderr, "[is_traditional] opencc_open couldn't create a converter: %s\n", opencc_error());
-        return -1;
+	*simp_out = NULL;
+	*trad_out = NULL;
+
+    int rc = 1;
+    
+	opencc_t t2s_converter = (opencc_t)-1;
+	opencc_t s2t_converter = (opencc_t)-1;
+    char *s2t_converted = NULL;
+    char *t2s_converted = NULL;
+
+	s2t_converter = opencc_open("s2t.json");
+	if(s2t_converter == (opencc_t)-1){
+        fprintf(stderr, "[st_convert] `opencc_open` failed creating a s2t converter: %s\n", opencc_error());
+        goto cleanup;
     }
 
-	char *converted = opencc_convert_utf8(converter, sentence, strlen(sentence));
-	if(!converted){
-        fprintf(stderr, "[is_traditional] opencc_convert_utf8 couldn't convert the sentence: %s\n", opencc_error());
-        opencc_close(converter);
-        return -1;
+	s2t_converted = opencc_convert_utf8(s2t_converter, original, strlen(original));
+	if(!s2t_converted){
+        fprintf(stderr, "[st_convert] `opencc_convert_utf8` failed (s2t): %s\n", opencc_error());
+        goto cleanup;
 	}
 
-	bool different = (strcmp(sentence, converted) != 0) ? 1 : 0;
-
-    opencc_convert_utf8_free(converted);
-	opencc_close(converter);
-	return different;
-}
-
-int st_convert(const char *original, char **simp_out, char **trad_out){
-    if(!original){
-        fprintf(stderr, "[st_convert] `original` is NULL\n");
-        return 1;
-    }
-
-	*simp_out = strdup(original);
-	*trad_out = strdup(original);
-
-	int is_trad = is_traditional(original);
-    if(is_trad == -1){
-        fprintf(stderr, "[st_convert] `is_traditional` encountered an error\n");
-        free(*simp_out);
-        free(*trad_out);
-        return 1;
-    }
+	bool is_simp = (strcmp(original, s2t_converted) != 0);
 	
-	opencc_t converter = opencc_open(is_trad ? "t2s.json" : "s2t.json");
-	if(converter == (opencc_t)-1){
-        fprintf(stderr, "[st_convert] `opencc_open` couldn't create a converter: %s\n", opencc_error());
-        free(*simp_out);
-        free(*trad_out);
-        return 1;
+    if(!is_simp){
+        t2s_converter = opencc_open("t2s.json");
+        if(t2s_converter == (opencc_t)-1){
+            fprintf(stderr, "[st_convert] `opencc_open` failed creating a t2s converter: %s\n", opencc_error());
+            goto cleanup;
+        }
+
+        t2s_converted = opencc_convert_utf8(t2s_converter, original, strlen(original));
+        if(!t2s_converted){
+            fprintf(stderr, "[st_convert] `opencc_convert_utf8` (t2s): %s\n", opencc_error());
+            goto cleanup;
+        }
     }
 
-    char *converted = opencc_convert_utf8(converter, original, strlen(original));
-    if(!converted){
-        fprintf(stderr, "[st_convert] `opencc_convert_utf8` couldn't convert the sentence: %s\n", opencc_error());
-        free(*simp_out);
-        free(*trad_out);
-        opencc_close(converter);
-        return 1;
+    *simp_out = strdup(original);
+    if(!*simp_out){
+        fprintf(stderr, "[st_convert] `strdup` failed while copying `original`\n");
+        goto cleanup;
     }
 
-    if(strcmp(original, converted) == 0){
+    if(is_simp){
+        *trad_out = strdup(s2t_converted);
+        if(!*trad_out){
+            fprintf(stderr, "[st_convert] `strdup` failed while copying `s2t_converted`\n");
+            goto cleanup;
+        }
+
+    }else if(strcmp(s2t_converted, t2s_converted) != 0){
+        *trad_out = *simp_out;
+        *simp_out = strdup(t2s_converted);
+        if(!*simp_out){
+            fprintf(stderr, "[st_convert] `strdup` failed while copying `t2s_converted`\n");
+            goto cleanup;
+        }
+    }
+
+    rc = 0;
+
+cleanup:
+    if(s2t_converted) opencc_convert_utf8_free(s2t_converted);
+    if(t2s_converted) opencc_convert_utf8_free(t2s_converted);
+	if(s2t_converter != NULL && s2t_converter != (opencc_t)-1) opencc_close(s2t_converter);
+    if(t2s_converter != NULL && t2s_converter != (opencc_t)-1) opencc_close(t2s_converter);
+    if(rc){
+        free(*simp_out);
         free(*trad_out);
+        *simp_out = NULL;
         *trad_out = NULL;
-    }else if(is_trad){
-        free(*simp_out);
-        *simp_out = strdup(converted);
-    }else{
-        free(*trad_out);
-        *trad_out = strdup(converted);
     }
-
-    opencc_convert_utf8_free(converted);
-    opencc_close(converter);
-    return 0;
+    return rc;
 }
